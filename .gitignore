@@ -1,0 +1,62 @@
+# macOS, local tools and test output
+.DS_Store
+._*
+.codex/
+.claude/
+.orca/
+xcuserdata/
+*.xcuserstate
+.qa/
+__pycache__/
+*.pyc
+
+# Build products and local distribution packages
+.build/
+.swiftpm/
+DerivedData/
+dist/
+*.app/
+*.dSYM/
+*.xcarchive/
+*.xcresult/
+*.zip
+*.dmg
+*.pkg
+
+# Reference photos, video and rendered previews stay on this Mac.
+# The models and icons are built from Swift and Metal source.
+references/
+private/
+*.[hH][eE][iI][cC]
+*.[hH][eE][iI][fF]
+*.[jJ][pP][gG]
+*.[jJ][pP][eE][gG]
+*.[pP][nN][gG]
+*.[wW][eE][bB][pP]
+*.[tT][iI][fF]
+*.[tT][iI][fF][fF]
+*.[dD][nN][gG]
+*.[gG][iI][fF]
+*.[mM][oO][vV]
+*.[mM]4[vV]
+*.[mM][pP]4
+*.[aA][vV][iI]
+*.[wW][eE][bB][mM]
+
+# Local credentials, signing keys, certificates and profiles
+.env
+.env.*
+*.key
+*.pem
+*.ppk
+*.p8
+*.p12
+*.pfx
+*.cer
+*.crt
+*.der
+*.csr
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile
+*.keychain*
