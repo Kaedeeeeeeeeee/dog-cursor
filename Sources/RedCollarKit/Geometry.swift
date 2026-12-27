@@ -93,14 +93,17 @@ final class Sculpt {
     var vertices = [Vertex]()
     var triangles = [UInt32]()
     var strands = [Filament]()
+    private let strandStep: Int
+    private var generatedStrands = 0
     var seed = Seed()
 
-    init(model: PortraitModel = .redCollar) {
+    init(model: PortraitModel = .redCollar, strandStep: Int = 1) {
+        self.strandStep = strandStep
         articulated = model == .tennis
         face = Face(doudou:model.isDoudou)
         vertices.reserveCapacity(145_000)
         triangles.reserveCapacity(780_000)
-        strands.reserveCapacity(725_000)
+        strands.reserveCapacity(725_000 / strandStep)
         skull()
         eyes()
         nose()
@@ -110,6 +113,8 @@ final class Sculpt {
         legs()
         plume()
         redCollar()
+        // The original draw uses floor(count / step) instances.
+        if !generatedStrands.isMultiple(of: strandStep) { strands.removeLast() }
     }
 
     /// A two-dimensional parameterization shared by skin, fur, and accessories.
@@ -202,6 +207,11 @@ final class Sculpt {
 
     func appendHair(_ p: V3, _ n: V3, _ skin: Weights, _ color: V3,
                     _ tip: V3, _ bend: V3, _ width: Float, _ variation: Float) {
+        // Sample *after* evaluating each hair to keep random seeds, eyelids
+        // and planted roots identical to the full procedural model.
+        let i = generatedStrands
+        generatedStrands += 1
+        guard i.isMultiple(of: strandStep) else { return }
         strands.append(Filament(p:F4(p,Float(skin.a)),n:F4(n,Float(skin.b)),
                                 color:F4(color,skin.t),end:F4(tip,width),bend:F4(bend,variation)))
     }

@@ -10,6 +10,8 @@
 
 构建后的应用位于 `dist/DoudouPlay/DoudouPlay.app`。支持 Apple 芯片、Metal 和 macOS 14 或更新版本。做了本机临时签名，未经 Apple 公证，其他 Mac 的安全设置可能阻止启动。
 
+TestFlight 内测目标名为 **Doudou Cursor**，使用独立标识 `com.kaede.doudoucursor`。1.0（1）打开后在窗口中玩球。从 Build 2 起默认进入[桌面跟随](DESKTOP.md)，通过菜单栏爪印打开本文的玩耍窗口。当前配置为 1.0（Build 3），仍只在玩耍区域内使用自定义系统光标。
+
 | 操作 | 豆豆的反应 |
 | --- | --- |
 | 点「玩网球」或按 `M`，在场内移动鼠标 | 眼睛先追绿色网球，头和身体随后转过去。停一会儿，他会歪头听。启动演示时移动鼠标也可以接手。 |
@@ -74,3 +76,7 @@ script/tennis.sh --verify
 script/export_tennis.sh all
 python3 -B script/check_tennis.py
 ```
+
+## 导出 macOS 内测包
+
+先按[本地签名说明](README.md#本地签名)配置团队标识。在装有 Xcode、XcodeGen、Apple Distribution 与 Mac Installer Distribution 签名身份和 `Doudou Cursor Mac App Store` 描述文件的 Mac 上，运行 `python3 -B script/archive_doudou_cursor.py`。脚本从网球版渲染图标，在独立的 `.qa/doudou-cursor-*` 目录中归档、导出并检查仅限内部测试的 PKG，不覆盖本地版本，也不自动上传。后续构建的版本号和构建号在 `script/doudou-cursor.yml` 中维护。

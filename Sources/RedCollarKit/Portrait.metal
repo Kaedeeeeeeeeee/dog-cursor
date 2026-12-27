@@ -285,6 +285,14 @@ float3 furLight(float3 base,float3 n,float3 hair,float3 view,float shade,float h
     return basic+fill;
 }
 
+// A soft grazing light keeps black fur legible against a dark desktop.
+// No need to capture or sample the content behind the transparent panel.
+float3 desktopRim(float3 n,float3 eye,constant Camera& u) {
+    if (u.cursorPass.w<=0) return 0;
+    float rim = powr(saturate(1-abs(dot(n,eye))),2.1);
+    return float3(0.32,0.355,0.39)*rim;
+}
+
 // Contact between the close-fitting muzzle and the felt. Keep this
 // local to the physical sphere, including on the enlarged compact view.
 float gripShade(float3 p,constant Camera& u) {
@@ -362,7 +370,7 @@ fragment float4 finish(VertexOut s [[stage_in]], constant Camera& u [[buffer(1)]
         case Stitch: break;
         case Nail: col += shade*0.073*powr(spec,11.0); break;
     }
-    return float4(saturate(col*gripShade(s.world,u)),1);
+    return float4(saturate(col*gripShade(s.world,u)+desktopRim(n,eye,u)),1);
 }
 
 struct FiberOut {
@@ -396,7 +404,10 @@ vertex FiberOut comb(uint id [[vertex_id]],uint instance [[instance_id]],
     float3 view = toEye(p,u);
     float3 axis = cross(tangent,view);
     axis *= rsqrt(max(dot(axis,axis),0.000001f));
-    float radius = max(h.end.w*min(1.4f,1+0.084*u.eyes.z),0.271/u.lens.z);
+    // The compact desktop buffer already contains every twentieth strand.
+    // Its storage stride is one, but its visual density is unchanged.
+    float width = u.cursorPass.w>0 ? 1.4f : min(1.4f,1+0.084*u.eyes.z);
+    float radius = max(h.end.w*width,0.271/u.lens.z);
     p += axis*radius*weight*(1-0.962*t)*((id&1) ? 1 : -1);
     float3 col = h.color.xyz*(0.812+0.222*t);
     return {project(p,u),half3(col),p,half3(n),half3(tangent),half(h.bend.w)};
@@ -408,7 +419,7 @@ fragment half4 fiber(FiberOut s [[stage_in]],constant Camera& u [[buffer(1)]],
     float3 view = toEye(s.world,u);
     float shade = visibility(s.world,n,shadow);
     float3 color=furLight(float3(s.color),n,float3(s.tangent),view,shade,s.world.y,s.spark);
-    return half4(half3(saturate(color*gripShade(s.world,u))),1);
+    return half4(half3(saturate(color*gripShade(s.world,u)+desktopRim(n,view,u))),1);
 }
 
 // One continuous seam on the sphere. In the front view its two sides
@@ -633,8 +644,14 @@ fragment float4 stage(float4 coord [[position]],constant Camera& u [[buffer(1)]]
             amount += (0.41*exp(-norm2(r/float2(0.214,0.14))) +
                        0.17*exp(-norm2(d/float2(0.268,0.077))))*exp(-u.paws[i].y*11);
         }
+        if (u.cursorPass.w>0) {
+            // Premultiplied contact shadows. Leave the actual desktop intact.
+            float alpha = min(amount*0.71,0.51f);
+            return float4(float3(0.099,0.064,0.042)*alpha,alpha);
+        }
         color *= 1-min(amount,0.814f)*float3(0.642,0.699,0.732);
     }
+    if (u.cursorPass.w>0) return float4(0);
     if (u.ball.w>0) color=courtMarks(color,xy,u);
     if (u.cursor.z>0) {
         float3 under = color;

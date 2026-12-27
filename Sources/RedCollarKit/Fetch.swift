@@ -340,6 +340,11 @@ struct Fetch {
         let grab = !dropping && dragging
         let bite = dropping ? smooth(0.495,0.358,t) : (grab ? smooth(0.309,0.536,t) : 0)
         hold(bite)
+        Self.playBow(&actor, at:t, root:root, contact:contact, dropping:dropping)
+    }
+
+    // The desktop dog borrows the gesture without owning or relocating a ball.
+    static func playBow(_ actor: inout Companion, at t: Float, root: V2, contact: V3, dropping: Bool) {
         let lower = dropping ? smooth(0.0,0.445,t)*smooth(0.976,0.519,t)
                              : smooth(0.196,0.604,t)*smooth(1.191,0.718,t)
         let wind = dropping ? 0 : smooth(0,0.116,t)*smooth(0.282,0.123,t)

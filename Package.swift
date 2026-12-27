@@ -5,6 +5,7 @@ let package = Package(
     name: "Wheat",
     platforms: [.macOS(.v14)],
     products: [
+        .library(name: "RedCollarKit", targets: ["RedCollarKit"]),
         .executable(name: "Wheat", targets: ["Wheat"]),
         .executable(name: "WheatRender", targets: ["WheatRender"]),
         .executable(name: "RedCollar", targets: ["RedCollar"]),

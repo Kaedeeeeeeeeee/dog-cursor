@@ -17,6 +17,16 @@ import simd
 }
 
 final class TennisInputTests: XCTestCase {
+    @MainActor func testDoudouCursorLaunchesTennisWithoutArguments() async {
+        let model = AppDelegate.launchModel(bundleID: "com.kaede.doudoucursor", arguments: [])
+        XCTAssertEqual(model, .tennis)
+        XCTAssertEqual(model.displayName, "豆豆")
+        XCTAssertTrue(PortraitSession(model: model).canThrow)
+        XCTAssertEqual(AppDelegate.launchModel(bundleID: "local.dogcursor.DoudouPlay", arguments: []), .tennis)
+        XCTAssertEqual(AppDelegate.launchModel(bundleID: "local.dogcursor.Doudou", arguments: []), .doudou)
+        XCTAssertEqual(AppDelegate.launchModel(bundleID: "local.dogcursor.RedCollar", arguments: []), .redCollar)
+    }
+
     @MainActor func testCursorBoundsGesturesRestorationAndShortcuts() async throws {
         _ = NSApplication.shared
         let artist = try Artist(model:.tennis)

@@ -339,6 +339,7 @@ public struct PortraitFrame {
     public var pulse: Float = 0
     public var compact = false
     public var icon = false
+    var desktop = false
     public init() {}
 
     public static func study(_ view: String) -> Self {

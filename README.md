@@ -1,6 +1,10 @@
 # dog-cursor · 小麦和豆豆
 
-用 Swift、AppKit 和 Metal 实现的四个 macOS 互动原型。小麦会追着指针跑，豆豆会歪头、握手，还能追球、叼球和把球送回来。交互只发生在应用窗口内。
+[Doudou Cursor 1.0（Build 3）](DESKTOP.md) 默认在 macOS 桌面跟随鼠标。绿色网球环以真实点击点为球心，保留系统指针。豆豆会从不同方向追球，随速度切换慢走、小跑和奔跑。停下鼠标，它可能走近、叼球玩一会儿，再把球放回。选字和拖动时它会让开。菜单栏的爪印可以暂停、更改大小或打开玩耍窗口。
+
+四个原有窗口版仍可独立运行。它们与桌面版都使用 Swift、AppKit 和 Metal。
+
+[豆豆网球 Lab 1.1（构建 2）](Experiments/BallLab/README.md) 是独立实验版。它与桌面版共享动作和渲染代码，另有一个 `PointerGuard` 辅助进程。**只有实验版能在明确开启后短暂隐藏系统指针。** 试用前请阅读恢复方法，避免在远程会话中启用。主项目和 TestFlight 目标均不依赖实验包。
 
 ## 从源码运行
 
@@ -14,16 +18,29 @@ swift test
 swift test -c release
 ```
 
+实验版有自己的 Swift 包。在仓库根目录另行构建、测试并检查主工程与实验版的隔离。这些命令不要求签名身份，不会接管系统指针。
+
+```sh
+swift build --package-path Experiments/BallLab
+swift test --package-path Experiments/BallLab
+python3 -B Experiments/BallLab/QA/check-isolation.py --checkout
+```
+
 任选一个版本直接运行，或用对应脚本生成应用。
 
 | 版本与操作说明 | 直接运行 | 构建应用 | 本地输出 |
 | --- | --- | --- | --- |
+| [Doudou Cursor · 桌面跟随](DESKTOP.md) | `swift run RedCollar --desktop` | `./script/desktop.sh --build` | `dist/DoudouCursor/DoudouCursor.app` |
 | [小麦 · 柯基鼠标](REPORT.md) | `swift run Wheat` | `./script/build_and_run.sh --build` | `dist/Wheat.app` |
 | [豆豆 · 第一版「红项圈」](REDCOLLAR.md) | `swift run RedCollar` | `./script/redcollar.sh --build` | `dist/RedCollar/RedCollar.app` |
 | [豆豆 · 第二版，含握手](DOUDOU.md) | `swift run RedCollar --doudou` | `./script/doudou.sh --build` | `dist/Doudou/Doudou.app` |
 | [豆豆 · 网球版](TENNIS.md) | `swift run RedCollar --tennis` | `./script/tennis.sh --build` | `dist/DoudouPlay/DoudouPlay.app` |
 
-豆豆的三个版本共用 `RedCollar` 和 `RedCollarRender`，由启动参数或应用标识选择模型。打包脚本会在本机生成图标并临时签名，应用未经 Apple 公证。生成的 `dist/`、本机验证记录 `.qa/` 和原始参考媒体均不入库。各版本文档中的文件清单和测试数据记录了当时的本地验证结果。
+表中的豆豆版本共用 `RedCollar` 和 `RedCollarRender`，由启动参数或应用标识选择模型。本地打包脚本会在本机生成图标并签名，应用未经 Apple 公证。桌面版使用独立的本地应用标识和沙盒，内测包需单独导出。生成的 `dist/`、本机验证记录 `.qa/` 和原始参考媒体均不入库。各版本文档中的文件清单和测试数据记录了当时的本地验证结果。
+
+### 本地签名
+
+桌面版打包脚本使用 Python 3，未配置开发团队时采用临时签名。需要发行签名时，可设置环境变量 `DOUDOU_TEAM_ID`，或将十位 Apple 开发团队标识单独写入仓库根目录下已忽略的 `.doudou-team.local`。环境变量优先。证书和私钥由本机钥匙串管理。独立实验版的发行包需要匹配的 Developer ID Application 身份，内测包另需发行与安装程序签名身份及描述文件。详见[桌面版说明](DESKTOP.md)和[实验版说明](Experiments/BallLab/README.md)。
 
 ## 试一试小麦
 

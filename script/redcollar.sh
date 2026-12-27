@@ -9,6 +9,7 @@ case "$mode" in
   *) echo 'usage: script/redcollar.sh [--build|--verify|--run]' >&2; exit 2 ;;
 esac
 case "${2:-}" in
+  --desktop) product=DoudouCursor; title="Doudou Cursor"; proof="$PWD/.qa/desktop-v2"; version=1; flags=(--tennis --scale 0.553) ;;
   --tennis) product=DoudouPlay; title=豆豆; proof="$PWD/.qa/tennis"; version=3; flags=(--tennis --scale 0.553) ;;
   --doudou) product=Doudou; title=豆豆; proof="$PWD/.qa/doudou"; version=2; flags=(--doudou --scale 0.553) ;;
   '') product=RedCollar; title=红项圈; proof="$PWD/.qa/portrait"; version=1; flags=(--scale 0.49) ;;
@@ -26,18 +27,16 @@ receipt="$(mktemp "${TMPDIR:-/tmp}/$product-frame-XXXXXX")"
 trap 'rm -rf "$work"; rm -f "$receipt"' EXIT
 stage="$work/$product.app"
 resources="$stage/Contents/Resources"
-icons="$work/$product.iconset"
-mkdir -p "$stage/Contents/MacOS" "$resources" "$icons"
+mkdir -p "$stage/Contents/MacOS" "$resources"
 install -m 755 "$bin/RedCollar" "$stage/Contents/MacOS/$product"
 ditto "$bin/Wheat_RedCollarKit.bundle" "$resources/Wheat_RedCollarKit.bundle"
-"$bin/RedCollarRender" "${flags[@]}" --view icon --w 1024 --h 1024 --q 2 --out "$icons/icon_512x512@2x.png"
-for pt in 16 32 128 256 512; do
-  sips -z "$pt" "$pt" "$icons/icon_512x512@2x.png" --out "$icons/icon_${pt}x${pt}.png" >/dev/null
-  if [[ "$pt" -lt 512 ]]; then
-    sips -z "$((pt*2))" "$((pt*2))" "$icons/icon_512x512@2x.png" --out "$icons/icon_${pt}x${pt}@2x.png" >/dev/null
-  fi
-done
-iconutil -c icns "$icons" -o "$resources/$product.icns"
+script/render_portrait_icon.sh "$bin/RedCollarRender" "$resources/$product.icns" "${flags[@]}"
+build="$version"
+agent=""
+if [[ "$product" == DoudouCursor ]]; then
+  build=3
+  agent='<key>LSUIElement</key><true/>'
+fi
 cat >"$stage/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -49,7 +48,8 @@ cat >"$stage/Contents/Info.plist" <<PLIST
   <key>CFBundleIconFile</key><string>$product.icns</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version.0</string>
-  <key>CFBundleVersion</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$build</string>
+  $agent
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSHighResolutionCapable</key><true/>
@@ -57,7 +57,18 @@ cat >"$stage/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 plutil -lint "$stage/Contents/Info.plist"
-codesign --force --sign - --timestamp=none "$stage"
+if [[ "$product" == DoudouCursor ]]; then
+  # A distinct local identity keeps the TestFlight app and its container intact.
+  # On another development machine fall back to local ad hoc signing.
+  identity=$(python3 -B script/doudou_signing.py --optional)
+  cat >"$work/local.entitlements" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>com.apple.security.app-sandbox</key><true/></dict></plist>
+PLIST
+  codesign --force --sign "${identity:--}" --options runtime --timestamp=none --entitlements "$work/local.entitlements" "$stage"
+else
+  codesign --force --sign - --timestamp=none "$stage"
+fi
 codesign --verify --deep --strict "$stage"
 # Archive only the clean staging bundle, without extended attributes.
 ditto -c -k --norsrc --keepParent "$stage" "$work/$product-app.zip"
@@ -69,7 +80,12 @@ fi
 mv "$stage" "$app"
 mv "$work/$product-app.zip" "$zip"
 case "$mode" in
-  --run) /usr/bin/open -n "$app" ;;
+  --run)
+    if [[ "$product" == DoudouCursor ]]; then
+      /usr/bin/open -g "$app"
+    else
+      /usr/bin/open -n "$app"
+    fi ;;
   --verify)
     unzip -tq "$zip"
     ditto -x -k "$zip" "$work/Extracted"
@@ -83,7 +99,11 @@ case "$mode" in
       : >"$receipt"
       /usr/bin/open -n -W -g --stdout "$receipt" "$build" --args --inspection
       cp "$receipt" "$log"
-      grep -F "$title Metal frame completed" "$log"
+      if [[ "$product" == DoudouCursor ]]; then
+        grep -F "Desktop Metal frame completed" "$log" | grep -F "passThrough=true, centered=true, active=false"
+      else
+        grep -F "$title Metal frame completed" "$log"
+      fi
     done ;;
 esac
 printf '%s\n' "$app" "$zip"

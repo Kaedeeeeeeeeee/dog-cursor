@@ -16,12 +16,17 @@ public final class Artist {
     private let write: MTLDepthStencilState
     private let shape, indices, hairs: MTLBuffer
     public let indexCount, hairCount: Int
+    private static let compactStep = 20
+    private let desktopOnly: Bool
     private let samples: Int
-    private let shadow: MTLTexture
+    private var shadow: MTLTexture
     private let pending = DispatchSemaphore(value:2)
     private var film, color, z, output: MTLTexture?
 
-    public init(model: PortraitModel = .redCollar) throws {
+    /// Desktop draws use every twentieth filament. Keep just those roots in
+    /// memory, and load a full artist only if the game window is opened.
+    public init(model: PortraitModel = .redCollar, desktopOnly: Bool = false) throws {
+        self.desktopOnly = desktopOnly
         self.model = model
         guard let gpu = MTLCreateSystemDefaultDevice(), let q = gpu.makeCommandQueue() else {
             throw DrawingError.metalUnavailable
@@ -60,8 +65,8 @@ public final class Artist {
         desc.isDepthWriteEnabled = true
         guard let write = gpu.makeDepthStencilState(descriptor:desc) else { throw DrawingError.pipelineCreation }
         self.write = write
-        shadow = try Self.attachment(gpu,1536,1536,.depth32Float,1)
-        let dog = Sculpt(model:model)
+        shadow = try Self.attachment(gpu,384,384,.depth32Float,1)
+        let dog = Sculpt(model:model, strandStep:desktopOnly ? Self.compactStep : 1)
         indexCount = dog.triangles.count
         hairCount = dog.strands.count
         func upload<T>(_ array: [T]) throws -> MTLBuffer {
@@ -91,6 +96,10 @@ public final class Artist {
     }
 
     private func encode(_ frame: PortraitFrame, _ target: MTLTexture, _ quality: Int) throws -> MTLCommandBuffer {
+        let shadowSide = frame.desktop || frame.cursorOnly > 0 ? 384 : 1536
+        if shadow.width != shadowSide {
+            shadow = try Self.attachment(device,shadowSide,shadowSide,.depth32Float,1)
+        }
         // Give low-density windows the same effective sampling as a Retina
         // window. The cap bounds the extra work to the ordinary drawable budget.
         let smallDrawable = max(target.width,target.height)<=1120 && target.width*target.height<=981_000
@@ -111,7 +120,8 @@ public final class Artist {
         let center = size*frame.anchor
         let cursor = (frame.cursor ?? .zero)*size
         let stride: Float
-        if quality == 0 { stride = frame.compact ? 20 : (refineLive ? 3 : 4) }
+        if desktopOnly { stride = 1 }
+        else if quality == 0 { stride = frame.compact ? Float(Self.compactStep) : (refineLive ? 3 : 4) }
         else { stride = frame.compact ? 8 : 1 }
         let count = quality == 0 ? 3 : 4
         let ease = model.isDoudou ? 0.123*smooth(0.172,0.97,dog.smile) : 0
@@ -140,7 +150,7 @@ public final class Artist {
         } else { occlusion=0 }
         camera.append(F4(spin,toy?.impact ?? 0,occlusion,dog.jaw))
         camera.append(F4(marker.x,marker.y,toy?.mark != nil ? 1:0,toy?.highlight ?? 0))
-        camera.append(F4(frame.cursorOnly,toy?.scale ?? 1,TennisPointer.fill,0))
+        camera.append(F4(frame.cursorOnly,toy?.scale ?? 1,TennisPointer.fill,frame.desktop ? 1 : 0))
         camera.append(F4(axes(dog.heading+dog.yaw,dog.pitch)[0],0))
         let dots=toy?.guide ?? []
         for j in 0..<13 { camera.append(j<dots.count ? F4(dots[j],1) : .zero) }
